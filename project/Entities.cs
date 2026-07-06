@@ -47,6 +47,8 @@ public sealed partial class TaskGeneral : ITaskGeneral
 [AutoImplementProperties]
 public sealed partial class TaskAll : ITaskRequired, ITaskGeneral
 {
+    public TaskRequired Required { get; set; }
+    public TaskGeneral General { get; set; }
     public string SomeOtherProperty { get; set; }
 }
 
@@ -194,25 +196,31 @@ public static class Helper
 
             var entityType = entityBuilder.Metadata.ClrType;
             var mainEntityNavigationName = mainEntityNavigation.Name;
+            var dependentEntityNavigationName = mainEntityModel
+                .GetDeclaredNavigations()
+                .FirstOrDefault(x => x.ClrType == entityType)
+                ?.Name;
 
-            for (int j = 0; j < i; j++)
-            {
-                var otherType = entityBuilders[j].Metadata.ClrType;
-                entityBuilder
-                    .HasOne(otherType)
-                    .WithOne()
-                    .HasForeignKey(otherType, idPropertyNames);
-            }
+            var relationshipBuilder = entityBuilder
+                .HasOne(mainEntityModel.ClrType, mainEntityNavigationName);
+            var referenceBuilder = dependentEntityNavigationName is null
+                ? relationshipBuilder.WithOne()
+                : relationshipBuilder.WithOne(dependentEntityNavigationName);
 
-            entityBuilder
-                .HasOne(mainEntityModel.ClrType, mainEntityNavigationName)
-                .WithOne()
-                .HasForeignKey(mainEntityModel.ClrType, idPropertyNames);
+            referenceBuilder
+                .HasForeignKey(entityType, idPropertyNames)
+                .IsRequired();
             entityBuilder
                 .HasKey(idPropertyNames);
             entityBuilder
                 .Navigation(mainEntityNavigationName)
                 .IsRequired();
+            if (dependentEntityNavigationName is not null)
+            {
+                mainEntityBuilder
+                    .Navigation(dependentEntityNavigationName)
+                    .IsRequired();
+            }
             entityBuilder
                 .ToTable(tableName);
         }
@@ -249,7 +257,7 @@ public sealed class ApplicationDbContext : DbContext
         modelBuilder.SplitTable(tableName: "Test", table =>
         {
             table.MainEntity<TaskAll>();
-            // table.Entity<TaskRequired>();
+            table.Entity<TaskRequired>();
             table.Entity<TaskGeneral>();
 
             table.Partial<ITaskRequired>(entity =>
@@ -270,4 +278,3 @@ public sealed class ApplicationDbContext : DbContext
 }
 
 #pragma warning restore CS8618
-
