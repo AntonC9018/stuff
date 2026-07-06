@@ -33,13 +33,13 @@ public static class ConventionHelper
 #pragma warning disable EF1001 // internal API usage
                             var overrides = RelationalPropertyOverrides.Find(p, tableValue);
                             if (overrides?.IsColumnNameOverridden == true)
-                                defaultName = overrides.ColumnName;
+                                defaultName = overrides.ColumnName ?? throw new NotImplementedException();
                             else
-                                defaultName = p.GetDefaultColumnName(tableValue);
+                                defaultName = p.GetDefaultColumnName(tableValue) ?? throw new NotImplementedException();
 #pragma warning restore EF1001
                         }
                         else
-                            defaultName = p.GetDefaultColumnName();
+                            defaultName = p.GetDefaultColumnName() ?? throw new NotImplementedException();
                     }
 
                     var conventionalName = convention(defaultName);
@@ -52,7 +52,7 @@ public static class ConventionHelper
                 // Cannot check if it's been set without copy-pasting too much, so just check for the default.
                 var defaultName = k.GetDefaultName();
                 var name = k.GetName();
-                if (name == defaultName)
+                if (defaultName is not null && name == defaultName)
                 {
                     var conventionalName = convention(defaultName);
                     k.SetName(conventionalName);
